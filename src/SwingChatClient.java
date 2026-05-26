@@ -8,7 +8,6 @@ import java.awt.event.KeyEvent;
 
 public class SwingChatClient extends JFrame implements MessageContainer {
 
-    // Paleta de Cores Customizada (Dark Theme)
     private final Color BG_DARK = new Color(24, 24, 27);
     private final Color BG_PANEL = new Color(39, 39, 42);
     private final Color TEXT_LIGHT = new Color(228, 228, 231);
@@ -18,6 +17,7 @@ public class SwingChatClient extends JFrame implements MessageContainer {
     private final Font BOLD_FONT = new Font("Segoe UI", Font.BOLD, 12);
 
     private JTextField txtLocalPort, txtRemoteIP, txtRemotePort, txtUsername, txtMessageInput;
+    private JRadioButton rbUDP, rbTCP;
     private JTextArea txtChatArea;
     private JButton btnConnect, btnSend;
     private Sender sender;
@@ -28,15 +28,14 @@ public class SwingChatClient extends JFrame implements MessageContainer {
     }
 
     private void setupWindow() {
-        setTitle("P2P Secure UDP Node");
+        setTitle("P2P Secure Node (UDP/TCP)");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(800, 500);
+        setSize(850, 550);
         setLayout(new BorderLayout());
         getContentPane().setBackground(BG_DARK);
     }
 
     private void initUI() {
-        // --- Painel Lateral (Configurações) ---
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(BG_PANEL);
@@ -44,12 +43,33 @@ public class SwingChatClient extends JFrame implements MessageContainer {
                 new LineBorder(new Color(63, 63, 70), 1, false),
                 new EmptyBorder(20, 20, 20, 20)
         ));
-        sidebar.setPreferredSize(new Dimension(220, 0));
+        sidebar.setPreferredSize(new Dimension(240, 0));
 
         JLabel lblTitle = createLabel("NODE CONFIG", ACCENT_COLOR, new Font("Segoe UI", Font.BOLD, 16));
         lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
         sidebar.add(lblTitle);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 30)));
+        sidebar.add(Box.createRigidArea(new Dimension(0, 25)));
+
+        // Flag de Protocolo
+        sidebar.add(createLabel("PROTOCOLO DE REDE", TEXT_MUTED, BOLD_FONT));
+        JPanel protoPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        protoPanel.setBackground(BG_PANEL);
+        protoPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        rbUDP = new JRadioButton("UDP (Datagrama)");
+        rbTCP = new JRadioButton("TCP (Orientado)");
+        rbUDP.setSelected(true); // Padrão
+
+        styleRadioButton(rbUDP);
+        styleRadioButton(rbTCP);
+
+        ButtonGroup protoGroup = new ButtonGroup();
+        protoGroup.add(rbUDP);
+        protoGroup.add(rbTCP);
+        protoPanel.add(rbUDP);
+        protoPanel.add(rbTCP);
+        sidebar.add(protoPanel);
+        sidebar.add(Box.createRigidArea(new Dimension(0, 15)));
 
         txtUsername = createTextField("Usuário");
         sidebar.add(createLabel("NOME DE USUÁRIO", TEXT_MUTED, BOLD_FONT));
@@ -61,7 +81,7 @@ public class SwingChatClient extends JFrame implements MessageContainer {
         sidebar.add(txtLocalPort);
         sidebar.add(Box.createRigidArea(new Dimension(0, 15)));
 
-        txtRemoteIP = createTextField("127.0.0.1");
+        txtRemoteIP = createTextField("192.168.43.x"); // Ajustado para contexto Hotspot
         sidebar.add(createLabel("IP ALVO (DESTINO)", TEXT_MUTED, BOLD_FONT));
         sidebar.add(txtRemoteIP);
         sidebar.add(Box.createRigidArea(new Dimension(0, 15)));
@@ -69,7 +89,7 @@ public class SwingChatClient extends JFrame implements MessageContainer {
         txtRemotePort = createTextField("3001");
         sidebar.add(createLabel("PORTA ALVO", TEXT_MUTED, BOLD_FONT));
         sidebar.add(txtRemotePort);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 30)));
+        sidebar.add(Box.createRigidArea(new Dimension(0, 25)));
 
         btnConnect = createButton("INICIAR SERVIÇO");
         btnConnect.addActionListener(e -> initConnection());
@@ -77,7 +97,7 @@ public class SwingChatClient extends JFrame implements MessageContainer {
 
         add(sidebar, BorderLayout.WEST);
 
-        // --- Painel Central (Chat e Input) ---
+        // Painel Central 
         JPanel centerPanel = new JPanel(new BorderLayout(0, 10));
         centerPanel.setBackground(BG_DARK);
         centerPanel.setBorder(new EmptyBorder(15, 15, 15, 15));
@@ -95,7 +115,6 @@ public class SwingChatClient extends JFrame implements MessageContainer {
         scrollPane.getVerticalScrollBar().setBackground(BG_DARK);
         centerPanel.add(scrollPane, BorderLayout.CENTER);
 
-        // --- Painel Inferior (Input Area) ---
         JPanel inputPanel = new JPanel(new BorderLayout(10, 0));
         inputPanel.setBackground(BG_DARK);
 
@@ -114,7 +133,6 @@ public class SwingChatClient extends JFrame implements MessageContainer {
 
         add(centerPanel, BorderLayout.CENTER);
 
-        // Listeners
         btnSend.addActionListener(e -> sendMessage());
         txtMessageInput.addKeyListener(new KeyAdapter() {
             @Override
@@ -126,7 +144,13 @@ public class SwingChatClient extends JFrame implements MessageContainer {
         });
     }
 
-    // Component Builders (Internal Workings para customizar L&F)
+    private void styleRadioButton(JRadioButton rb) {
+        rb.setBackground(BG_PANEL);
+        rb.setForeground(TEXT_LIGHT);
+        rb.setFont(MAIN_FONT);
+        rb.setFocusPainted(false);
+    }
+
     private JLabel createLabel(String text, Color color, Font font) {
         JLabel label = new JLabel(text);
         label.setForeground(color);
@@ -168,25 +192,29 @@ public class SwingChatClient extends JFrame implements MessageContainer {
             int localPort = Integer.parseInt(txtLocalPort.getText().trim());
             int remotePort = Integer.parseInt(txtRemotePort.getText().trim());
             String remoteIP = txtRemoteIP.getText().trim();
+            boolean isTCP = rbTCP.isSelected();
 
-            this.sender = ChatFactory.build(remoteIP, remotePort, localPort, this);
+            // Delegação para a Factory atualizada
+            this.sender = ChatFactory.build(remoteIP, remotePort, localPort, this, isTCP);
 
-            // Trava estado
             txtLocalPort.setEnabled(false);
             txtRemoteIP.setEnabled(false);
             txtRemotePort.setEnabled(false);
             txtUsername.setEnabled(false);
+            rbTCP.setEnabled(false);
+            rbUDP.setEnabled(false);
             btnConnect.setEnabled(false);
-            btnConnect.setBackground(new Color(63, 63, 70)); // Dim button
+            btnConnect.setBackground(new Color(63, 63, 70));
 
             txtMessageInput.setEnabled(true);
             btnSend.setEnabled(true);
             txtMessageInput.requestFocus();
 
-            appendLog("[SYSTEM] Socket UDP em escuta na porta " + localPort);
+            String protoLabel = isTCP ? "TCP" : "UDP";
+            appendLog(String.format("[SYSTEM] Serviço %s iniciado na porta %d", protoLabel, localPort));
 
         } catch (NumberFormatException | ChatException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "FALHA DE BIND", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "FALHA DE REDE", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -201,7 +229,7 @@ public class SwingChatClient extends JFrame implements MessageContainer {
             appendLog(txtUsername.getText() + " (Você): " + rawMessage);
             txtMessageInput.setText("");
         } catch (ChatException ex) {
-            appendLog("[ERRO UDP]: " + ex.getMessage());
+            appendLog("[ERRO TX]: " + ex.getMessage());
         }
     }
 
@@ -213,7 +241,7 @@ public class SwingChatClient extends JFrame implements MessageContainer {
             if (parts.length == 2) {
                 appendLog(parts[1] + ": " + parts[0]);
             } else {
-                appendLog("[RAW DATAGRAM]> " + message);
+                appendLog("[RAW PAYLOAD]> " + message);
             }
         });
     }
@@ -224,7 +252,6 @@ public class SwingChatClient extends JFrame implements MessageContainer {
     }
 
     public static void main(String[] args) {
-        // Força LookAndFeel cross-platform para ignorar os temas padrão do SO
         try {
             UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
         } catch (Exception ignored) {}

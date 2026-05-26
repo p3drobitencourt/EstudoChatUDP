@@ -2,23 +2,19 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 
 public class ChatFactory {
-    private static int DEFAULT_RECEIVER_BUFFER_SIZE = 1000;
-    private static String serverName;
-    private static int serverPort;
-    private static int localPort;
-    private static MessageContainer container;
+    private static final int DEFAULT_RECEIVER_BUFFER_SIZE = 1000;
 
-    public static Sender build(String serverName, int serverPort, int localPort, MessageContainer container) throws ChatException {
-        ChatFactory.serverName = serverName;
-        ChatFactory.serverPort = serverPort;
-        ChatFactory.localPort = localPort;
-        ChatFactory.container = container;
-
-        try {
-            new UDPReceiver(ChatFactory.localPort, DEFAULT_RECEIVER_BUFFER_SIZE, ChatFactory.container);
-            return new UDPSender(InetAddress.getByName(ChatFactory.serverName), ChatFactory.serverPort);
-        } catch (UnknownHostException unknownHostException) {
-            throw new ChatException("Servidor não conhecido.", unknownHostException);
+    public static Sender build(String serverName, int serverPort, int localPort, MessageContainer container, boolean isTCP) throws ChatException {
+        if (isTCP) {
+            new TCPReceiver(localPort, container);
+            return new TCPSender(serverName, serverPort);
+        } else {
+            new UDPReceiver(localPort, DEFAULT_RECEIVER_BUFFER_SIZE, container);
+            try {
+                return new UDPSender(InetAddress.getByName(serverName), serverPort);
+            } catch (UnknownHostException e) {
+                throw new ChatException("Host UDP desconhecido.", e);
+            }
         }
     }
 }
